@@ -22,7 +22,7 @@ if __name__ == "__main__" :
 # ONNX 파일 가져오기
 # session = ort.InferenceSession("코랩에서 생선한 onnx 파일명")
 session = ort.InferenceSession("./day099_261130_python/convnext_custom.onnx")
-# ONNX 런타임 입력 텐선 이름 추출
+# ONNX 런타임 입력 텐서 이름 추출
 model_name = session.get_inputs()[0].name 
 
 # 업로드 파일 REST
