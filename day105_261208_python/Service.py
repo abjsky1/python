@@ -107,7 +107,7 @@ def search_chunks( contents ) :
 # pip install langchain_google_genai
 from langchain_google_genai import ChatGoogleGenerativeAI
 # API KEY 발급
-GEMINI_API_KEY = 
+GEMINI_API_KEY = ""
 # 모델 설정
 LLM = ChatGoogleGenerativeAI(
     model = "gemini-3.5-flash-lite",
@@ -135,8 +135,34 @@ def rag_gemini(contents) :
     response = LLM.invoke( prompt_text )
     # LLM 결과
     # response.content
-    answer = response.content 
+    answer = response.content[0]['text']
     return { '질문' : contents , '답변' : answer , '참고문서' : results }
 
 
+# 파이프라인 만들기
+# 프롬프트 -> LLM -> 파싱
+# 라이브러리 설치 : pip install langchain_core
+# 프롬프트 : 시스템과 질문 구분하는 템플릿 지원
+from langchain_core.prompts import ChatPromptTemplate
+rag_prompt = ChatPromptTemplate.from_messages([
+    ("system", "아래 [참고 문서] 만을 근거로 사용자의 [질문]에 정확하게 답변한다. 참고 문서에 없는 내용은 추측하지 말고 '제공된 문서에 관련 정보를 찾을 수 없습니다.' 라고 답변한다. [참고 문서] : {contents_text}"),
+    ("human", "{contents}")
+])
 
+# 체인 순서 정하기
+# 프롬프트 -> LLM -> 파싱
+from langchain_core.output_parsers import StrOutputParser
+rag_chain = rag_prompt | LLM | StrOutputParser()
+
+def reg_chain(contents) :
+    # 질문에 따른 유사도 비슷한 청크 찾기
+    results = search_chunks(contents)    
+    # 여러개 청크들을 한 문장(하나의 프롬프트)으로 만들기
+    contents_text = ""
+    for r in results :
+        contents_text += f'-[청크 : {r['청크번호']} , 유사도 : {r['유사도']} , 원문 : {r['원문']}]\n'
+    # 체인 사용
+    answer = rag_chain.invoke( { 'contents_text' : contents_text , 'contents' : results } )
+
+    # 결과
+    return { '질문' : contents , '답변' : answer , '참고문서' : results }

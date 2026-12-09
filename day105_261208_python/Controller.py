@@ -2,7 +2,7 @@ from fastapi import APIRouter
 router = APIRouter()
 
 # 서비스 메소드 가져오기
-from Service import (ingest_doc , search_chunks , rag_gemini)
+from Service import (ingest_doc , search_chunks , rag_gemini , reg_chain)
 
 
 # 원문  ==>>  벡터 저장 REST
@@ -25,5 +25,8 @@ async def rag(body : dict) :
     return rag_gemini( body['contents'] )
 
 
-
+# 질문 -> 청크 유사도 -> LLM API REST ( AI 파이프라인 만들기 )
+@router.post("/chain")
+async def chain(body: dict) :
+    return reg_chain(body['contents'])
 
