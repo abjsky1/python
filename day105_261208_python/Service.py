@@ -152,7 +152,7 @@ rag_prompt = ChatPromptTemplate.from_messages([
 # 체인 순서 정하기
 # 프롬프트 -> LLM -> 파싱
 from langchain_core.output_parsers import StrOutputParser
-rag_chain = rag_prompt | LLM | StrOutputParser()
+lang_chain = rag_prompt | LLM | StrOutputParser()
 
 def reg_chain(contents) :
     # 질문에 따른 유사도 비슷한 청크 찾기
@@ -162,7 +162,7 @@ def reg_chain(contents) :
     for r in results :
         contents_text += f'-[청크 : {r['청크번호']} , 유사도 : {r['유사도']} , 원문 : {r['원문']}]\n'
     # 체인 사용
-    answer = rag_chain.invoke( { 'contents_text' : contents_text , 'contents' : results } )
+    answer = lang_chain.invoke( { 'contents_text' : contents_text , 'contents' : contents } )
 
     # 결과
     return { '질문' : contents , '답변' : answer , '참고문서' : results }

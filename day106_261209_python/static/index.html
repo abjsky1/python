@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Vector &amp; LLM 콘솔</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="page-wrapper">
+    <header class="top-header">
+      <div>
+        <span class="badge">pgvector + ONNX + Gemini</span>
+        <h1>RAG 벡터 저장 및 질의 콘솔</h1>
+        <p class="subtitle">문장을 청킹·임베딩하여 벡터 DB에 저장하고, Search / RAG / Chain 결과를 각각 비교해 보세요.</p>
+      </div>
+      <div class="server-box">
+        <label for="apiBaseUrl">API 서버 주소</label>
+        <input id="apiBaseUrl" type="text" value="http://127.0.0.1:8000" placeholder="http://127.0.0.1:8000" />
+      </div>
+    </header>
+
+    <!-- 1. 벡터 저장 (Ingest) 섹션 -->
+    <section class="card ingest-card">
+      <div class="card-header">
+        <div>
+          <span class="endpoint-tag post">POST /ingest</span>
+          <h2>1. 학습 데이터 벡터 저장 (Ingest)</h2>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="fillSampleBtn" class="btn btn-ghost">샘플 문장 넣기</button>
+          <span id="ingestCharCount" class="meta-text">0자</span>
+        </div>
+      </div>
+
+      <p class="card-desc">
+        저장할 원문 텍스트를 입력하세요. 서버의 <code>ingest_doc</code> 함수가 텍스트를 청킹(150자 단위) 및 임베딩하여 <code>rag_chunks</code> 테이블에 저장합니다.
+      </p>
+
+      <textarea
+        id="ingestInput"
+        class="textarea ingest-textarea"
+        rows="5"
+        placeholder="벡터 DB에 저장할 학습 데이터 문장이나 문서를 입력하세요..."
+      ></textarea>
+
+      <div class="action-row">
+        <button type="button" id="ingestBtn" class="btn btn-primary">
+          <span class="btn-label">벡터 DB에 저장하기</span>
+        </button>
+        <div id="ingestStatus" class="status-pill hidden"></div>
+      </div>
+    </section>
+
+    <!-- 2. 질문 3종 (Search, RAG, Chain) 섹션 -->
+    <section class="query-section">
+      <div class="section-bar">
+        <div>
+          <h2>2. 질문 실행 및 결과 비교</h2>
+          <p class="section-desc">각 입력창에 질문을 작성하고 버튼을 누르면 <code>/search</code>, <code>/rag</code>, <code>/chain</code> 결과를 개별적으로 확인할 수 있습니다.</p>
+        </div>
+        <button type="button" id="syncQuestionsBtn" class="btn btn-ghost" title="Search 입력창의 질문을 RAG, Chain 입력창에 복사합니다">
+          Search 질문을 모두 복사
+        </button>
+      </div>
+
+      <div class="grid-3">
+        <!-- Search 카드 -->
+        <article class="card query-card" data-mode="search">
+          <div class="card-header">
+            <div>
+              <span class="endpoint-tag search">POST /search</span>
+              <h3>Search (유사도 청크 조회)</h3>
+            </div>
+          </div>
+          <p class="card-desc"><code>search_chunks</code>로 질문과 가장 유사한 상위 3개 청크를 조회합니다.</p>
+
+          <div class="input-group">
+            <label for="searchInput">질문 입력</label>
+            <textarea
+              id="searchInput"
+              class="textarea query-textarea"
+              rows="3"
+              placeholder="유사도 검색할 질문을 입력하세요..."
+            ></textarea>
+          </div>
+
+          <button type="button" id="searchBtn" class="btn btn-search btn-full">
+            Search 결과 보기
+          </button>
+
+          <div class="result-area">
+            <div class="result-header">
+              <span>실행 결과</span>
+              <span id="searchStatus" class="result-meta">대기 중</span>
+            </div>
+            <div id="searchResult" class="result-body empty">
+              질문을 입력하고 버튼을 누르면 유사도 검색 결과가 표시됩니다.
+            </div>
+          </div>
+        </article>
+
+        <!-- RAG 카드 -->
+        <article class="card query-card" data-mode="rag">
+          <div class="card-header">
+            <div>
+              <span class="endpoint-tag rag">POST /rag</span>
+              <h3>RAG (Gemini 직접 호출)</h3>
+            </div>
+          </div>
+          <p class="card-desc"><code>rag_gemini</code>로 유사 청크를 검색한 뒤 프롬프트에 넣어 답변을 생성합니다.</p>
+
+          <div class="input-group">
+            <label for="ragInput">질문 입력</label>
+            <textarea
+              id="ragInput"
+              class="textarea query-textarea"
+              rows="3"
+              placeholder="RAG로 물어볼 질문을 입력하세요..."
+            ></textarea>
+          </div>
+
+          <button type="button" id="ragBtn" class="btn btn-rag btn-full">
+            RAG 결과 보기
+          </button>
+
+          <div class="result-area">
+            <div class="result-header">
+              <span>실행 결과</span>
+              <span id="ragStatus" class="result-meta">대기 중</span>
+            </div>
+            <div id="ragResult" class="result-body empty">
+              질문을 입력하고 버튼을 누르면 RAG 답변과 참고문서가 표시됩니다.
+            </div>
+          </div>
+        </article>
+
+        <!-- Chain 카드 -->
+        <article class="card query-card" data-mode="chain">
+          <div class="card-header">
+            <div>
+              <span class="endpoint-tag chain">POST /chain</span>
+              <h3>Chain (LangChain 파이프라인)</h3>
+            </div>
+          </div>
+          <p class="card-desc"><code>reg_chain</code>의 <code>prompt | LLM | StrOutputParser</code> 체인으로 답변합니다.</p>
+
+          <div class="input-group">
+            <label for="chainInput">질문 입력</label>
+            <textarea
+              id="chainInput"
+              class="textarea query-textarea"
+              rows="3"
+              placeholder="Chain으로 물어볼 질문을 입력하세요..."
+            ></textarea>
+          </div>
+
+          <button type="button" id="chainBtn" class="btn btn-chain btn-full">
+            Chain 결과 보기
+          </button>
+
+          <div class="result-area">
+            <div class="result-header">
+              <span>실행 결과</span>
+              <span id="chainStatus" class="result-meta">대기 중</span>
+            </div>
+            <div id="chainResult" class="result-body empty">
+              질문을 입력하고 버튼을 누르면 Chain 답변과 참고문서가 표시됩니다.
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
