@@ -2,7 +2,7 @@ from fastapi import APIRouter
 router = APIRouter()
 
 # 서비스 메소드 가져오기
-from Service import (ingest_doc , search_chunks , rag_gemini , reg_chain)
+from Service import (ingest_doc , search_chunks , rag_gemini , reg_chain , rag_agent)
 
 
 # 원문  ==>>  벡터 저장 REST
@@ -30,3 +30,7 @@ async def rag(body : dict) :
 async def chain(body: dict) :
     return reg_chain(body['contents'])
 
+# 랭그래프
+@router.post("/agent")
+async def agent( body: dict) :
+    return rag_agent(body['contents'])

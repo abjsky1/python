@@ -1,4 +1,4 @@
--- Active: 1796356804205@@127.0.0.1@5433@mydb
+-- Active: 1796356804205@@127.0.0.1@5433
 # 포스트그레 에서 pgvector 활성화
 CREATE EXTENSION if NOT EXISTS vector;
 
