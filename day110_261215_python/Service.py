@@ -431,3 +431,30 @@ def rag_delete_pointer( thread_id:str ) :
     # memory.delete_thread( 삭제할 스레드 값 )
     memory.delete_thread( thread_id )
     return { '상태' : '삭제완료' }
+
+
+# 화면이 초기화되는 경우
+def rag_history_pointer( thread_id:str ) :
+    # chat_agent_graph.get_state() : 
+    state = chat_agent_graph.get_state( { 'configurable' : {'thread_id' : thread_id} } )
+    # type:human 사람
+    # type:ai 답변
+    
+    # 대화내역이 없으면
+    if not state.values or 'messages' not in state.values :
+        return { '총 메세지수' : 0 , '대화목록' : [ ] }
+
+    # 대화내역이 있으면
+    history = [ ]
+    for msg in state.values['messages'] :
+        # 메세지 타입이 human 이면
+        if msg.type == 'human' :
+            history.append( {'역할' : 'user' , '내용' : msg.content} )
+        # 메세지 타입이 ai 이면
+        elif msg.type == 'ai' :
+            if not msg.content :
+                continue
+            text = msg.content[0]['text'] if isinstance(msg.content , list) else msg.content
+            history.append( { '역할' : 'assistant' , '내용' : text} )
+
+    return {'총 메세지수' : len(history) , '대화목록' : history}
