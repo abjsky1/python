@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>국장 시황 · 주식 RAG 메모리 챗봇</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 모바일 사이드바 백드롭 -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- 좌측 사이드바 -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <div class="brand-badge">KRX</div>
+          <div class="brand-info">
+            <h1>국장 시황 RAG AI</h1>
+            <p>LangGraph + PostgresSaver 메모리 챗봇</p>
+          </div>
+        </div>
+        <button type="button" id="closeSidebarBtn" class="icon-btn mobile-only" aria-label="사이드바 닫기">✕</button>
+      </div>
+
+      <!-- 1. 세션(Thread ID) 관리: /pointer GET & DELETE 연동 -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>1. 대화 세션 관리 (Thread ID)</h2>
+          <span class="pill-tag">PostgresSaver</span>
+        </div>
+        <form id="newSessionForm" class="session-create-row">
+          <input
+            type="text"
+            id="newThreadInput"
+            placeholder="세션 ID 입력 (예: room-2, user-101)"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn-secondary btn-sm">열기/생성</button>
+        </form>
+        <div id="sessionList" class="session-list" role="list"></div>
+        <p class="hint">세션을 선택하면 <code>GET /pointer</code>로 DB 대화 이력을 복원합니다.</p>
+      </section>
+
+      <!-- 2. 사전자료 임베딩: /ingest 연동 -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>2. 사전자료 임베딩 (/ingest)</h2>
+          <button type="button" id="fillSampleBtn" class="btn-ghost btn-sm">기본 시황 채우기</button>
+        </div>
+        <textarea
+          id="ingestText"
+          rows="6"
+          placeholder="임베딩할 국장 시황·정책 문서를 입력하거나 '기본 시황 채우기'를 누르세요."
+        ></textarea>
+        <div class="panel-actions">
+          <button type="button" id="ingestBtn" class="btn-primary btn-sm">DB에 임베딩 저장</button>
+          <span id="ingestStatus" class="status-text"></span>
+        </div>
+      </section>
+
+      <!-- 3. 테스트 프리셋 질문 -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>3. 기능 테스트 질문</h2>
+        </div>
+        <p class="hint">멀티턴 기억 테스트는 1번 → 2번 순서로 눌러보세요.</p>
+        <div class="preset-list">
+          <button
+            type="button"
+            class="preset-btn preset-memory"
+            data-mode="/pointer"
+            data-question="삼성전자 현재가 조회해주고, 10주 매수 기준으로 기억해둬."
+          >
+            <span class="preset-tag">메모리 1단계 (POST /pointer)</span>
+            <span>삼성전자 현재가 조회 + 10주 매수 조건 기억시키기</span>
+          </button>
+          <button
+            type="button"
+            class="preset-btn preset-memory"
+            data-mode="/pointer"
+            data-question="방금 기억한 삼성전자 10주를 65,000원에 코스피에서 매도하면 세후 순수익이 얼마야?"
+          >
+            <span class="preset-tag">메모리 2단계 (멀티턴 맥락)</span>
+            <span>이전 대화의 종목·수량을 기억해 세후 순수익 계산</span>
+          </button>
+          <button
+            type="button"
+            class="preset-btn"
+            data-mode="/pointer"
+            data-question="최근 국장 반도체 시황 요약해주고, SK하이닉스 현재가와 외국인 수급 조회해줘."
+          >
+            <span class="preset-tag">RAG + 종목시세 툴</span>
+            <span>국장 반도체 시황 + SK하이닉스 현재가/수급 조회</span>
+          </button>
+          <button
+            type="button"
+            class="preset-btn preset-highlight"
+            data-mode="/pointer"
+            data-question="오늘 국장 시황에서 유망 섹터와 주의할 리스크를 문서에서 찾아 알려주고, 현대차 현재 시세를 조회한 뒤 그 현재가로 10주 매수해서 260,000원에 코스피에서 매도할 때 예상 순수익도 계산해줘."
+          >
+            <span class="preset-tag">전체 툴 통합 테스트</span>
+            <span>시황 RAG + 현대차 조회 + 매도 순수익 동시 실행</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 4. API 서버 설정 -->
+      <section class="panel server-panel">
+        <label for="apiBase">FastAPI 서버 주소</label>
+        <input type="text" id="apiBase" value="http://127.0.0.1:8000" />
+      </section>
+    </aside>
+
+    <!-- 우측 메인: 챗봇 영역 -->
+    <main class="chat-area">
+      <header class="chat-header">
+        <div class="chat-header-left">
+          <button type="button" id="openSidebarBtn" class="icon-btn mobile-only" aria-label="메뉴 열기">☰</button>
+          <div>
+            <h2>시황 · 종목 분석 어시스턴트</h2>
+            <p class="subtitle">PGVector RAG · 종목조회/손익계산 @tool · PostgreSQL 대화 메모리</p>
+          </div>
+        </div>
+        <div class="mode-selector">
+          <label for="endpointSelect">응답 모드</label>
+          <select id="endpointSelect">
+            <option value="/pointer" selected>메모리 에이전트 (/pointer)</option>
+            <option value="/agent">단발 에이전트 (/agent)</option>
+            <option value="/rag">기본 RAG (/rag)</option>
+            <option value="/chain">LCEL 체인 (/chain)</option>
+            <option value="/search">청크 유사도 검색 (/search)</option>
+          </select>
+        </div>
+      </header>
+
+      <!-- /pointer 세션 상태 및 이력 복원/삭제 바 -->
+      <div id="sessionBar" class="session-bar">
+        <div class="session-meta">
+          <span class="meta-chip">
+            <span class="dot-live" id="syncDot"></span>
+            세션 ID: <strong id="activeThreadLabel">room-1</strong>
+          </span>
+          <span class="meta-chip meta-count">
+            총 메세지수: <strong id="totalMsgCount">0</strong>
+          </span>
+          <span class="meta-chip" title="마지막 GET /pointer 조회 시각">
+            DB 조회: <strong id="lastSyncTime">-</strong>
+          </span>
+          <span id="sessionModeNotice" class="mode-notice hidden">
+            현재 단발 모드입니다 (대화 기억은 <code>/pointer</code> 모드에서 유지됩니다)
+          </span>
+        </div>
+        <div class="session-actions">
+          <button type="button" id="clearViewBtn" class="btn-outline btn-sm" title="DB는 유지한 채 화면만 비워 이력 불러오기를 테스트합니다">
+            화면 비우기
+          </button>
+          <button type="button" id="refreshHistoryBtn" class="btn-outline btn-sm" title="GET /pointer 로 대화 이력을 다시 불러옵니다">
+            ↻ 이력 불러오기
+          </button>
+          <button type="button" id="toggleApiLogBtn" class="btn-outline btn-sm" title="GET/POST/DELETE /pointer 실제 응답 JSON을 확인합니다">
+            { } 응답 JSON
+          </button>
+          <button type="button" id="deleteSessionBtn" class="btn-danger btn-sm" title="DELETE /pointer 로 현재 세션 대화 기억을 삭제합니다">
+            🗑 대화 삭제
+          </button>
+        </div>
+      </div>
+
+      <!-- /pointer 응답 JSON 확인 패널 -->
+      <div id="apiInspector" class="api-inspector hidden">
+        <div class="api-inspector-head">
+          <span id="apiInspectorTitle">GET /pointer 응답 미리보기</span>
+          <button type="button" id="closeApiLogBtn" class="api-inspector-close" aria-label="응답 패널 닫기">✕</button>
+        </div>
+        <pre id="apiInspectorBody">아직 /pointer API 응답이 없습니다.</pre>
+      </div>
+
+      <!-- 대화 메시지 목록 -->
+      <div id="chatMessages" class="chat-messages"></div>
+
+      <!-- 토스트 알림 영역 -->
+      <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+      <!-- 입력창 -->
+      <form id="chatForm" class="chat-input-bar">
+        <textarea
+          id="questionInput"
+          rows="1"
+          placeholder="국장 시황, 종목 현재가/PER, 매매 순수익 등을 물어보세요... (Enter: 전송 / Shift+Enter: 줄바꿈)"
+        ></textarea>
+        <button type="submit" id="sendBtn" class="btn-primary send-btn">전송</button>
+      </form>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
